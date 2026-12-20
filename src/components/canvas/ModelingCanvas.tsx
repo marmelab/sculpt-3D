@@ -10,9 +10,13 @@ import { StatusOverlay } from '../ui/StatusOverlay';
 import { UndoRedoControls } from '../ui/UndoRedoControls';
 import { MobileUI } from '../ui/MobileUI';
 import { MobileTouchHint } from '../ui/MobileTouchHint';
+import { SceneIOPanel } from '../ui/SceneIOPanel';
 import { getOrbitDisablingTools } from '../../services/tools/toolDefinitions';
 import { useSceneUndo } from '../../hooks/useSceneUndo';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useSceneUrlLoader } from '../../hooks/useSceneUrlLoader';
+import { parseSceneFile, instantiateScene } from '../../services/scene/sceneSerializer';
+import type { SceneMetadata } from '../../services/scene/sceneSerializer';
 import type { PrimitiveType, ToolType } from '../../types';
 
 interface SceneObjectData {
@@ -42,6 +46,7 @@ export function ModelingCanvas() {
   const [selectedRenderMode, setSelectedRenderMode] = useState<'shaded' | 'mesh'>('shaded');
   const [objectVertexCounts, setObjectVertexCounts] = useState<Record<string, number>>({});
   const [objectGeometries, setObjectGeometries] = useState<Record<string, THREE.BufferGeometry>>({});
+  const [sceneMetadata, setSceneMetadata] = useState<SceneMetadata>({ name: 'Untitled scene', description: '' });
 
   // Undo/Redo system
   const {
@@ -59,6 +64,18 @@ export function ModelingCanvas() {
     setObjectGeometries,
     setSelectedObjectId,
   });
+
+  // Scene import (file or shared link)
+  const handleSceneFileLoaded = useCallback((json: string) => {
+    const scene = parseSceneFile(json);
+    const { objects: loadedObjects, geometries } = instantiateScene(scene);
+    setObjects(loadedObjects);
+    setObjectGeometries(geometries);
+    setSceneMetadata(scene.metadata);
+    setSelectedObjectId(null);
+  }, []);
+
+  useSceneUrlLoader(handleSceneFileLoaded);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -284,6 +301,14 @@ export function ModelingCanvas() {
           <StatusOverlay
             currentTool={currentTool}
             selectedPrimitive={selectedPrimitive}
+          />
+
+          <SceneIOPanel
+            objects={objects}
+            objectGeometries={objectGeometries}
+            metadata={sceneMetadata}
+            onMetadataChange={setSceneMetadata}
+            onSceneFileLoaded={handleSceneFileLoaded}
           />
         </>
       )}
